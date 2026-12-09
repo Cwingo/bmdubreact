@@ -1,70 +1,28 @@
-# Getting Started with Create React App
+# BMDub Network
 
-This project was bootstrapped with [Create React App](https://github.com/facebook/create-react-app).
+**[Visit the live BMW build registry](https://cwingo.github.io/bmdubreact/)**
 
-## Available Scripts
+I started BMDub to see what goes into a BMW build beyond the photos. In the [build registry](https://cwingo.github.io/bmdubreact/explore/), you can search by chassis, owner, or modification and open a build sheet to see the setup. The [leaderboard](https://cwingo.github.io/bmdubreact/leaderboard/) compares owner-reported wheel horsepower and 60–130 mph times.
 
-In the project directory, you can run:
+The frontend uses React, React Router, and Vite on GitHub Pages. An [Express API](https://github.com/Cwingo/bmdub-server) on Render reads builds, parts, and live totals from MongoDB Atlas. While the API wakes up, visitors can still browse a labeled archive.
 
-### `npm start`
+## Run locally
 
-Runs the app in the development mode.\
-Open [http://localhost:3000](http://localhost:3000) to view it in your browser.
+With Node.js 22.12 or later in the 22.x line installed, run these commands from the repository root.
 
-The page will reload when you make changes.\
-You may also see any lint errors in the console.
+```sh
+npm ci
+npm run dev
+```
 
-### `npm test`
+Open the local URL Vite prints, usually [localhost:5173/bmdubreact/](http://localhost:5173/bmdubreact/). The frontend uses the public API by default, so submitting a build from a local browser will publish it to the live registry. To test submissions against a local backend, set `VITE_API_URL=http://localhost:3000` in `.env.local` and restart Vite. Keep MongoDB credentials on the server.
 
-Launches the test runner in the interactive watch mode.\
-See the section about [running tests](https://facebook.github.io/create-react-app/docs/running-tests) for more information.
+## Test, build, and deploy
 
-### `npm run build`
-
-Builds the app for production to the `build` folder.\
-It correctly bundles React in production mode and optimizes the build for the best performance.
-
-The build is minified and the filenames include the hashes.\
-Your app is ready to be deployed!
-
-See the section about [deployment](https://facebook.github.io/create-react-app/docs/deployment) for more information.
-
-### `npm run eject`
-
-**Note: this is a one-way operation. Once you `eject`, you can't go back!**
-
-If you aren't satisfied with the build tool and configuration choices, you can `eject` at any time. This command will remove the single build dependency from your project.
-
-Instead, it will copy all the configuration files and the transitive dependencies (webpack, Babel, ESLint, etc) right into your project so you have full control over them. All of the commands except `eject` will still work, but they will point to the copied scripts so you can tweak them. At this point you're on your own.
-
-You don't have to ever use `eject`. The curated feature set is suitable for small and middle deployments, and you shouldn't feel obligated to use this feature. However we understand that this tool wouldn't be useful if you couldn't customize it when you are ready for it.
-
-## Learn More
-
-You can learn more in the [Create React App documentation](https://facebook.github.io/create-react-app/docs/getting-started).
-
-To learn React, check out the [React documentation](https://reactjs.org/).
-
-### Code Splitting
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/code-splitting](https://facebook.github.io/create-react-app/docs/code-splitting)
-
-### Analyzing the Bundle Size
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/analyzing-the-bundle-size](https://facebook.github.io/create-react-app/docs/analyzing-the-bundle-size)
-
-### Making a Progressive Web App
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/making-a-progressive-web-app](https://facebook.github.io/create-react-app/docs/making-a-progressive-web-app)
-
-### Advanced Configuration
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/advanced-configuration](https://facebook.github.io/create-react-app/docs/advanced-configuration)
-
-### Deployment
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/deployment](https://facebook.github.io/create-react-app/docs/deployment)
-
-### `npm run build` fails to minify
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/troubleshooting#npm-run-build-fails-to-minify](https://facebook.github.io/create-react-app/docs/troubleshooting#npm-run-build-fails-to-minify)
+| Command | What it does |
+| --- | --- |
+| `npm test` | Run the Vitest suite once. |
+| `npm run test:watch` | Rerun tests as files change. |
+| `npm run build` | Create the production site in `build/`, including entry points for direct links. |
+| `npm run preview` | Serve the production build locally after building. |
+| `npm run deploy` | Build the site and publish it to the `gh-pages` branch. |
