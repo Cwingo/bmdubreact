@@ -1,11 +1,64 @@
-import { useState } from "react";
+import { useId, useLayoutEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { createBuild, updateEntry } from "../lib/api";
 import { rememberKey, ownerKey } from "../lib/ownership";
+import { buildTextIssue } from "../lib/build-quality";
+
+const minimumLengths = { car: 2, instagram: 2, mods: 5 };
+const textFields = Object.keys(minimumLengths);
+
+function fieldIssue(name, value) {
+  const text = value.trim();
+  if (text.length < minimumLengths[name]) {
+    return `Enter at least ${minimumLengths[name]} characters.`;
+  }
+  return buildTextIssue(name, text);
+}
 
 export default function SubmitBuildForm({ build, onDone, onCancel } = {}) {
   const [status, setStatus] = useState("idle"),
     [message, setMessage] = useState("");
+  const [fieldErrors, setFieldErrors] = useState({});
+  const formId = useId();
+  const invalidControl = useRef(null);
+  useLayoutEffect(() => {
+    // Let assistive technology read the new error description when focus moves.
+    invalidControl.current?.focus();
+    invalidControl.current = null;
+  }, [fieldErrors]);
+
+  function textInputProps(name) {
+    return {
+      name,
+      required: true,
+      minLength: minimumLengths[name],
+      "aria-labelledby": `${formId}-${name}-label`,
+      "aria-invalid": fieldErrors[name] ? true : undefined,
+      "aria-describedby": fieldErrors[name]
+        ? `${formId}-${name}-error`
+        : undefined,
+      onChange(event) {
+        if (!fieldErrors[name]) return;
+        const issue = fieldIssue(name, event.target.value);
+        setFieldErrors((current) => ({ ...current, [name]: issue }));
+      },
+    };
+  }
+  function errorText(name) {
+    return (
+      fieldErrors[name] && (
+        <small className="field-error" id={`${formId}-${name}-error`}>
+          {fieldErrors[name]}
+        </small>
+      )
+    );
+  }
+  function showIssues(form, issues) {
+    const first = textFields.find((field) => issues[field]);
+    invalidControl.current = first ? form.elements.namedItem(first) : null;
+    setFieldErrors(issues);
+    return Boolean(first);
+  }
   async function submit(e) {
     e.preventDefault();
     if (status === "sending") return;
@@ -19,15 +72,12 @@ export default function SubmitBuildForm({ build, onDone, onCancel } = {}) {
     };
     if (raw.whp !== "") payload.whp = Number(raw.whp);
     if (raw.sixty130 !== "") payload.sixty130 = Number(raw.sixty130);
-    if (
-      payload.car.length < 2 ||
-      payload.instagram.length < 2 ||
-      payload.mods.length < 5
-    ) {
-      setStatus("error");
-      setMessage(
-        "Please include a model, an owner handle and at least five characters of build notes.",
-      );
+    const issues = Object.fromEntries(
+      textFields.map((field) => [field, fieldIssue(field, payload[field])]),
+    );
+    if (showIssues(form, issues)) {
+      setStatus("idle");
+      setMessage("");
       return;
     }
     setStatus("sending");
@@ -48,16 +98,25 @@ export default function SubmitBuildForm({ build, onDone, onCancel } = {}) {
       setStatus("sent");
     } catch (err) {
       setStatus("error");
-      const validation = err.validationErrors
-        ?.map((e) => e.message)
-        .filter(Boolean)
-        .join(" ");
-      setMessage(
-        validation ||
-          (err.status === 429
-            ? err.message
-            : "The registry did not confirm your submission. Your draft is still here. Check the build registry before retrying."),
+      const errors = (err.validationErrors || []).filter(
+        (item) => item.message,
       );
+      const fieldMessages = {};
+      const otherMessages = [];
+      for (const { field, message } of errors) {
+        if (textFields.includes(field)) fieldMessages[field] = message;
+        else otherMessages.push(message);
+      }
+      showIssues(form, fieldMessages);
+      if (errors.length) {
+        setMessage(otherMessages.join(" "));
+      } else {
+        setMessage(
+          err.status === 429
+            ? err.message
+            : "The registry did not confirm your submission. Your draft is still here. Check the build registry before retrying.",
+        );
+      }
     }
   }
   return (
@@ -73,39 +132,36 @@ export default function SubmitBuildForm({ build, onDone, onCancel } = {}) {
       </p>
       <div className="field-pair">
         <label>
-          Car / model *
+          <span id={`${formId}-car-label`}>Car / model *</span>
           <input
             defaultValue={build?.title}
-            name="car"
-            required
-            minLength="2"
+            {...textInputProps("car")}
             maxLength="100"
             placeholder="G30 BMW 540i"
           />
+          {errorText("car")}
         </label>
         <label>
-          Owner handle *
+          <span id={`${formId}-instagram-label`}>Owner handle *</span>
           <input
             defaultValue={build?.user}
-            name="instagram"
-            required
-            minLength="2"
+            {...textInputProps("instagram")}
             maxLength="50"
             placeholder="@yourhandle"
           />
+          {errorText("instagram")}
         </label>
       </div>
       <label>
-        Modifications *
+        <span id={`${formId}-mods-label`}>Modifications *</span>
         <textarea
           defaultValue={build?.meta}
-          name="mods"
+          {...textInputProps("mods")}
           rows="4"
-          required
-          minLength="5"
           maxLength="500"
           placeholder="List your engine, hardware, fuel and tune."
         />
+        {errorText("mods")}
       </label>
       <label>
         Photo URL

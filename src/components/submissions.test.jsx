@@ -15,6 +15,90 @@ beforeEach(() => {
   vi.stubGlobal("fetch", vi.fn());
   window.localStorage.clear();
 });
+test.each(["create", "edit"])(
+  "the %s form flags repeated letters and submits the corrected draft",
+  async (mode) => {
+    const editing = mode === "edit";
+    const onDone = vi.fn();
+    if (editing) rememberKey("builds", "sample", token);
+    render(
+      <MemoryRouter>
+        <SubmitBuildForm
+          build={editing ? { id: "sample" } : undefined}
+          onDone={onDone}
+        />
+      </MemoryRouter>,
+    );
+    const car = screen.getByRole("textbox", { name: /Car \/ model/ });
+    const owner = screen.getByRole("textbox", { name: /Owner handle/ });
+    const mods = screen.getByRole("textbox", { name: /Modifications/ });
+    const publish = screen.getByRole("button", {
+      name: editing ? "Save changes" : "Publish build",
+    });
+    fireEvent.change(car, { target: { value: "j".repeat(20) } });
+    fireEvent.change(owner, { target: { value: "@d_D.dDdD" } });
+    fireEvent.change(mods, { target: { value: "x x X x X" } });
+    fireEvent.click(publish);
+    expect(fetch).not.toHaveBeenCalled();
+    expect(car).toHaveFocus();
+    for (const control of [car, owner, mods]) {
+      expect(control).toHaveAttribute("aria-invalid", "true");
+      expect(control).toHaveAccessibleDescription(/repeated letters/i);
+    }
+    expect(car).toHaveValue("j".repeat(20));
+    fireEvent.change(car, { target: { value: "M3" } });
+    expect(car).not.toHaveAttribute("aria-invalid");
+    fireEvent.click(publish);
+    expect(owner).toHaveFocus();
+    expect(fetch).not.toHaveBeenCalled();
+    fireEvent.change(owner, { target: { value: "@e46daily" } });
+    fireEvent.change(mods, { target: { value: "stock" } });
+    response(
+      { ok: true, item: { id: "sample" }, editToken: token },
+      editing ? 200 : 201,
+    );
+    fireEvent.click(publish);
+    if (editing) {
+      await waitFor(() => expect(onDone).toHaveBeenCalledOnce());
+    } else {
+      await screen.findByText(/Your build was published/);
+    }
+    expect(fetch).toHaveBeenCalledTimes(1);
+    const [, options] = fetch.mock.calls[0];
+    expect(options.method).toBe(editing ? "PUT" : "POST");
+    expect(JSON.parse(options.body)).toMatchObject({
+      car: "M3",
+      instagram: "@e46daily",
+      mods: "stock",
+    });
+  },
+);
+test("an API validation error is associated with the input and leaves the draft intact", async () => {
+  render(
+    <MemoryRouter>
+      <SubmitBuildForm />
+    </MemoryRouter>,
+  );
+  const car = screen.getByRole("textbox", { name: /Car \/ model/ });
+  const owner = screen.getByRole("textbox", { name: /Owner handle/ });
+  const mods = screen.getByRole("textbox", { name: /Modifications/ });
+  fireEvent.change(car, { target: { value: "BMW 550i" } });
+  fireEvent.change(owner, { target: { value: "@e46daily" } });
+  fireEvent.change(mods, { target: { value: "stock" } });
+  response(
+    {
+      ok: false,
+      errors: [{ field: "mods", message: "Check the build notes." }],
+    },
+    400,
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Publish build" }));
+  await screen.findByText("Check the build notes.");
+  expect(mods).toHaveFocus();
+  expect(mods).toHaveAccessibleDescription("Check the build notes.");
+  expect(car).toHaveValue("BMW 550i");
+  expect(mods).toHaveValue("stock");
+});
 test("a failed build submission retains the draft and never claims success, then a confirmed submission saves its owner key", async () => {
   render(
     <MemoryRouter>

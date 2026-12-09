@@ -928,6 +928,12 @@ main {
   font-weight: 400;
   color: var(--muted);
 }
+.fields [aria-invalid="true"] {
+  border-color: #a63127;
+}
+.fields label .field-error {
+  color: #8c241a;
+}
 .fields .button {
   justify-self: start;
 }
