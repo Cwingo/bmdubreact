@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { fetchParts, deleteEntry } from "../lib/api";
 import { archivedParts } from "../lib/garage";
 import useResource from "../lib/useResource";
@@ -6,14 +6,49 @@ import PartCard from "../components/PartCard";
 import { PageHeading, ResourceNote, Icon } from "../components/UI";
 import { ownerKey, forgetKey } from "../lib/ownership";
 import PartEditor from "../components/PartEditor";
+
+const categoryLabel = (value) =>
+  String(value ?? "")
+    .trim()
+    .replace(/\s+/g, " ");
+
 export default function PartsPage() {
   const r = useResource(fetchParts),
     list = r.data ?? archivedParts;
   const [query, setQuery] = useState(""),
-    [cat, setCat] = useState("All categories");
+    [cat, setCat] = useState("");
   const [editing, setEditing] = useState(null),
     [notice, setNotice] = useState(""),
     [removing, setRemoving] = useState(null);
+  const addButton = useRef(null);
+  const editorTrigger = useRef(null);
+  const returnFocus = useRef(false);
+  const categories = new Map();
+  for (const part of list) {
+    const label = categoryLabel(part.category),
+      key = label.toLowerCase();
+    if (key && !categories.has(key)) categories.set(key, label);
+  }
+  const selectedKey = cat.toLowerCase();
+  const missingCategory = Boolean(cat && !categories.has(selectedKey));
+  const resetCategory = missingCategory && r.status === "ready";
+  const activeCategory = resetCategory ? "" : selectedKey;
+  // An archive shown during a refresh may not include a live-only category.
+  if (missingCategory && !resetCategory) categories.set(selectedKey, cat);
+  useEffect(() => {
+    if (resetCategory) setCat("");
+  }, [resetCategory]);
+  useLayoutEffect(() => {
+    if (!editing && returnFocus.current) {
+      returnFocus.current = false;
+      const trigger = editorTrigger.current;
+      (trigger?.isConnected && !trigger.disabled
+        ? trigger
+        : addButton.current
+      )?.focus();
+      editorTrigger.current = null;
+    }
+  }, [editing]);
   async function remove(p) {
     if (
       !window.confirm(
@@ -36,13 +71,25 @@ export default function PartsPage() {
       setRemoving(null);
     }
   }
-  function openEditor(p) {
+  function openEditor(p, trigger) {
+    editorTrigger.current = trigger;
     setEditing(p);
     setNotice("");
   }
+  function closeEditor(message) {
+    returnFocus.current = true;
+    if (message) {
+      // Refreshing replaces the result cards. The add button stays mounted.
+      editorTrigger.current = null;
+      setNotice(message);
+      r.retry();
+    }
+    setEditing(null);
+  }
   const parts = list.filter(
     (p) =>
-      (cat === "All categories" || p.category === cat) &&
+      (!activeCategory ||
+        categoryLabel(p.category).toLowerCase() === activeCategory) &&
       [p.name, p.brand]
         .join(" ")
         .toLowerCase()
@@ -58,7 +105,9 @@ export default function PartsPage() {
       {!editing && (
         <button
           className="button primary add-entry"
-          onClick={() => openEditor({})}
+          ref={addButton}
+          disabled={Boolean(removing)}
+          onClick={(e) => openEditor({}, e.currentTarget)}
         >
           <Icon name="plus" size={17} />
           Add a part
@@ -68,12 +117,8 @@ export default function PartsPage() {
         <PartEditor
           key={editing._id || "new"}
           part={editing._id ? editing : null}
-          onCancel={() => setEditing(null)}
-          onDone={(msg) => {
-            setEditing(null);
-            setNotice(msg);
-            r.retry();
-          }}
+          onCancel={() => closeEditor()}
+          onDone={closeEditor}
         />
       )}
       {notice && (
@@ -94,12 +139,16 @@ export default function PartsPage() {
         </label>
         <label>
           Category
-          <select value={cat} onChange={(e) => setCat(e.target.value)}>
-            {["All categories", ...new Set(list.map((p) => p.category))].map(
-              (c) => (
-                <option key={c}>{c}</option>
-              ),
-            )}
+          <select
+            value={activeCategory}
+            onChange={(e) => setCat(categories.get(e.target.value) || "")}
+          >
+            <option value="">All categories</option>
+            {[...categories].map(([key, label]) => (
+              <option key={key} value={key}>
+                {label}
+              </option>
+            ))}
           </select>
         </label>
       </div>
@@ -114,16 +163,14 @@ export default function PartsPage() {
               <div className="owner-actions">
                 <button
                   className="text-button"
-                  onClick={() => {
-                    openEditor(p);
-                    window.scrollTo(0, 0);
-                  }}
+                  disabled={Boolean(editing || removing)}
+                  onClick={(e) => openEditor(p, e.currentTarget)}
                 >
                   Edit your part
                 </button>
                 <button
                   className="text-button"
-                  disabled={removing === p._id}
+                  disabled={Boolean(editing || removing)}
                   onClick={() => remove(p)}
                 >
                   Delete
@@ -141,7 +188,7 @@ export default function PartsPage() {
               className="button outline"
               onClick={() => {
                 setQuery("");
-                setCat("All categories");
+                setCat("");
               }}
             >
               Clear filters

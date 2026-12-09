@@ -1,21 +1,30 @@
 import { useState } from "react";
 import { createPart, updateEntry } from "../lib/api";
 import { rememberKey, ownerKey } from "../lib/ownership";
+import useSubmissionFields from "../lib/useSubmissionFields";
+
+const minimumLengths = { name: 2, brand: 2, category: 2 };
+
 export default function PartEditor({ part, onDone, onCancel }) {
   const [busy, setBusy] = useState(false),
     [error, setError] = useState("");
+  const { formId, textInputProps, errorText, validateText, showServerErrors } =
+    useSubmissionFields(minimumLengths);
+
   async function submit(e) {
     e.preventDefault();
     if (busy) return;
-    const input = Object.fromEntries(new FormData(e.currentTarget));
+    const form = e.currentTarget;
+    const input = Object.fromEntries(new FormData(form));
     const payload = Object.fromEntries(
       Object.entries(input).map(([k, v]) => [
         k,
         k === "price" ? Number(v) : v.trim(),
       ]),
     );
-    setBusy(true);
     setError("");
+    if (!validateText(form, payload)) return;
+    setBusy(true);
     try {
       const result = part
         ? await updateEntry(
@@ -32,10 +41,15 @@ export default function PartEditor({ part, onDone, onCancel }) {
           : "Your catalog entry was added.",
       );
     } catch (err) {
-      setError(
-        err.validationErrors?.map((e) => e.message).join(" ") ||
-          "The registry did not confirm the change. Your draft is still here.",
-      );
+      if (err.validationErrors?.length) {
+        setError(showServerErrors(form, err.validationErrors));
+      } else {
+        setError(
+          err.status === 429
+            ? err.message
+            : "The registry did not confirm the change. Your draft is still here.",
+        );
+      }
     } finally {
       setBusy(false);
     }
@@ -53,38 +67,35 @@ export default function PartEditor({ part, onDone, onCancel }) {
       </p>
       <div className="field-pair">
         <label>
-          Part name
+          <span id={`${formId}-name-label`}>Part name</span>
           <input
             autoFocus
-            name="name"
+            {...textInputProps("name")}
             defaultValue={part?.name}
-            required
-            minLength="2"
             maxLength="100"
           />
+          {errorText("name")}
         </label>
         <label>
-          Brand
+          <span id={`${formId}-brand-label`}>Brand</span>
           <input
-            name="brand"
+            {...textInputProps("brand")}
             defaultValue={part?.brand}
-            required
-            minLength="2"
             maxLength="100"
           />
+          {errorText("brand")}
         </label>
       </div>
       <div className="field-pair">
         <label>
-          Category
+          <span id={`${formId}-category-label`}>Category</span>
           <input
-            name="category"
+            {...textInputProps("category")}
             defaultValue={part?.category}
-            required
-            minLength="2"
             maxLength="50"
             placeholder="Suspension"
           />
+          {errorText("category")}
         </label>
         <label>
           Price in USD

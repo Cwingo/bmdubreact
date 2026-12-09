@@ -1,64 +1,16 @@
-import { useId, useLayoutEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { Link } from "react-router-dom";
 import { createBuild, updateEntry } from "../lib/api";
 import { rememberKey, ownerKey } from "../lib/ownership";
-import { buildTextIssue } from "../lib/build-quality";
+import useSubmissionFields from "../lib/useSubmissionFields";
 
 const minimumLengths = { car: 2, instagram: 2, mods: 5 };
-const textFields = Object.keys(minimumLengths);
-
-function fieldIssue(name, value) {
-  const text = value.trim();
-  if (text.length < minimumLengths[name]) {
-    return `Enter at least ${minimumLengths[name]} characters.`;
-  }
-  return buildTextIssue(name, text);
-}
 
 export default function SubmitBuildForm({ build, onDone, onCancel } = {}) {
   const [status, setStatus] = useState("idle"),
     [message, setMessage] = useState("");
-  const [fieldErrors, setFieldErrors] = useState({});
-  const formId = useId();
-  const invalidControl = useRef(null);
-  useLayoutEffect(() => {
-    // Let assistive technology read the new error description when focus moves.
-    invalidControl.current?.focus();
-    invalidControl.current = null;
-  }, [fieldErrors]);
-
-  function textInputProps(name) {
-    return {
-      name,
-      required: true,
-      minLength: minimumLengths[name],
-      "aria-labelledby": `${formId}-${name}-label`,
-      "aria-invalid": fieldErrors[name] ? true : undefined,
-      "aria-describedby": fieldErrors[name]
-        ? `${formId}-${name}-error`
-        : undefined,
-      onChange(event) {
-        if (!fieldErrors[name]) return;
-        const issue = fieldIssue(name, event.target.value);
-        setFieldErrors((current) => ({ ...current, [name]: issue }));
-      },
-    };
-  }
-  function errorText(name) {
-    return (
-      fieldErrors[name] && (
-        <small className="field-error" id={`${formId}-${name}-error`}>
-          {fieldErrors[name]}
-        </small>
-      )
-    );
-  }
-  function showIssues(form, issues) {
-    const first = textFields.find((field) => issues[field]);
-    invalidControl.current = first ? form.elements.namedItem(first) : null;
-    setFieldErrors(issues);
-    return Boolean(first);
-  }
+  const { formId, textInputProps, errorText, validateText, showServerErrors } =
+    useSubmissionFields(minimumLengths);
   async function submit(e) {
     e.preventDefault();
     if (status === "sending") return;
@@ -72,10 +24,7 @@ export default function SubmitBuildForm({ build, onDone, onCancel } = {}) {
     };
     if (raw.whp !== "") payload.whp = Number(raw.whp);
     if (raw.sixty130 !== "") payload.sixty130 = Number(raw.sixty130);
-    const issues = Object.fromEntries(
-      textFields.map((field) => [field, fieldIssue(field, payload[field])]),
-    );
-    if (showIssues(form, issues)) {
+    if (!validateText(form, payload)) {
       setStatus("idle");
       setMessage("");
       return;
@@ -98,18 +47,8 @@ export default function SubmitBuildForm({ build, onDone, onCancel } = {}) {
       setStatus("sent");
     } catch (err) {
       setStatus("error");
-      const errors = (err.validationErrors || []).filter(
-        (item) => item.message,
-      );
-      const fieldMessages = {};
-      const otherMessages = [];
-      for (const { field, message } of errors) {
-        if (textFields.includes(field)) fieldMessages[field] = message;
-        else otherMessages.push(message);
-      }
-      showIssues(form, fieldMessages);
-      if (errors.length) {
-        setMessage(otherMessages.join(" "));
+      if (err.validationErrors?.length) {
+        setMessage(showServerErrors(form, err.validationErrors));
       } else {
         setMessage(
           err.status === 429

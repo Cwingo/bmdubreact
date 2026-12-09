@@ -3,6 +3,7 @@ import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import SubmitBuildForm from "./SubmitBuildForm";
 import PartsPage from "../pages/PartsPage";
+import PartEditor from "./PartEditor";
 import { rememberKey, ownerKey } from "../lib/ownership";
 const token = "t".repeat(43);
 const response = (data, status = 200) =>
@@ -159,4 +160,100 @@ test("only the record with a saved key gets editing controls and delete honors c
     headers: { "X-Edit-Token": token },
   });
   expect(ownerKey("parts", "mine")).toBe("");
+});
+
+test.each(["create", "edit"])(
+  "parts %s flags each repeated-letter field and saves the corrected draft",
+  async (mode) => {
+    const editing = mode === "edit";
+    const onDone = vi.fn();
+    const image = "https://example.com/wheel.jpg";
+    if (editing) rememberKey("parts", "wheel", token);
+    render(
+      <PartEditor
+        part={editing ? { _id: "wheel" } : null}
+        onDone={onDone}
+        onCancel={vi.fn()}
+      />,
+    );
+    const name = screen.getByRole("textbox", { name: "Part name" });
+    const brand = screen.getByRole("textbox", { name: "Brand" });
+    const category = screen.getByRole("textbox", { name: "Category" });
+    const price = screen.getByRole("spinbutton", { name: "Price in USD" });
+    const photo = screen.getByRole("textbox", { name: "Photo URL" });
+    const save = screen.getByRole("button", {
+      name: editing ? "Save changes" : "Publish part",
+    });
+    fireEvent.change(name, { target: { value: "JJjjJJ" } });
+    fireEvent.change(brand, { target: { value: "d.D_dDd" } });
+    fireEvent.change(category, { target: { value: "x x X x X" } });
+    fireEvent.change(photo, { target: { value: image } });
+    fireEvent.change(price, { target: { value: "163.84" } });
+    fireEvent.click(save);
+    expect(fetch).not.toHaveBeenCalled();
+    expect(name).toHaveFocus();
+    for (const control of [name, brand, category]) {
+      expect(control).toHaveAttribute("aria-invalid", "true");
+      expect(control).toHaveAccessibleDescription(/repeated letters/i);
+    }
+    fireEvent.change(name, { target: { value: "CH-R 19x8.5" } });
+    expect(name).not.toHaveAttribute("aria-invalid");
+    fireEvent.click(save);
+    expect(brand).toHaveFocus();
+    expect(fetch).not.toHaveBeenCalled();
+    fireEvent.change(brand, { target: { value: "BBS" } });
+    fireEvent.change(category, { target: { value: "Wheels" } });
+    response(
+      { ok: true, item: { _id: "wheel" }, editToken: token },
+      editing ? 200 : 201,
+    );
+    fireEvent.click(save);
+    await waitFor(() => expect(onDone).toHaveBeenCalledOnce());
+    expect(fetch).toHaveBeenCalledTimes(1);
+    const [, options] = fetch.mock.calls[0];
+    expect(options.method).toBe(editing ? "PUT" : "POST");
+    expect(JSON.parse(options.body)).toEqual({
+      name: "CH-R 19x8.5",
+      brand: "BBS",
+      category: "Wheels",
+      price: 163.84,
+      image,
+    });
+    if (editing) expect(options.headers["X-Edit-Token"]).toBe(token);
+    else expect(ownerKey("parts", "wheel")).toBe(token);
+  },
+);
+test("a part save preserves the draft and associates server feedback with the rejected field", async () => {
+  const onDone = vi.fn();
+  const part = {
+    _id: "pipe",
+    name: "Chargepipe",
+    brand: "VRSF",
+    category: "Engine",
+    price: 0,
+    image: "https://example.com/pipe.jpg",
+  };
+  rememberKey("parts", part._id, token);
+  render(<PartEditor part={part} onDone={onDone} onCancel={vi.fn()} />);
+  const save = screen.getByRole("button", { name: "Save changes" });
+  response(
+    { ok: false, errors: [{ field: "brand", message: "Check the brand." }] },
+    400,
+  );
+  fireEvent.click(save);
+  const brand = screen.getByRole("textbox", { name: "Brand" });
+  await screen.findByText("Check the brand.");
+  expect(brand).toHaveFocus();
+  expect(brand).toHaveAccessibleDescription("Check the brand.");
+  expect(brand).toHaveValue("VRSF");
+  fireEvent.change(brand, { target: { value: "OEM" } });
+  expect(brand).not.toHaveAttribute("aria-invalid");
+  response({}, 503);
+  fireEvent.click(save);
+  expect(await screen.findByRole("alert")).toHaveTextContent(/did not confirm/);
+  expect(screen.getByRole("textbox", { name: "Part name" })).toHaveValue(
+    "Chargepipe",
+  );
+  expect(brand).toHaveValue("OEM");
+  expect(onDone).not.toHaveBeenCalled();
 });
