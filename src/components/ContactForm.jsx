@@ -1,71 +1,65 @@
 import { useState } from "react";
-import "../styles/ContactForm.css";
-
-const FORMSPREE_CONTACT = "https://formspree.io/f/mqayndwk";
-
+const endpoint = "https://formspree.io/f/mqayndwk";
 export default function ContactForm() {
-  const [data, setData] = useState({ name: "", email: "", message: "" });
-  const [status, setStatus] = useState({ sending: false, ok: null, msg: "" });
-
-  async function handleSubmit(e) {
+  const [state, setState] = useState("idle");
+  async function submit(e) {
     e.preventDefault();
-    if (!data.name || !data.email || !data.message) {
-      setStatus({ sending: false, ok: false, msg: "Please fill out all fields." });
-      return;
-    }
-    setStatus({ sending: true, ok: null, msg: "" });
+    if (state === "sending") return;
+    const form = e.currentTarget,
+      payload = Object.fromEntries(new FormData(form));
+    setState("sending");
     try {
-      const res = await fetch(FORMSPREE_CONTACT, {
+      const res = await fetch(endpoint, {
         method: "POST",
-        headers: { "Content-Type": "application/json", Accept: "application/json" },
-        body: JSON.stringify({
-          _subject: "bmDub • Contact Form",
-          ...data
-        })
+        headers: {
+          "Content-Type": "application/json",
+          Accept: "application/json",
+        },
+        body: JSON.stringify({ ...payload, _subject: "BMDub Network inquiry" }),
       });
-      if (res.ok) {
-        setStatus({ sending: false, ok: true, msg: "Thanks! Your message was sent." });
-        setData({ name: "", email: "", message: "" });
-      } else {
-        setStatus({ sending: false, ok: false, msg: "Something went wrong. Try again." });
-      }
+      if (!res.ok) throw new Error();
+      form.reset();
+      setState("sent");
     } catch {
-      setStatus({ sending: false, ok: false, msg: "Network error. Try again." });
+      setState("error");
     }
   }
-
   return (
-    <form className="contact-form" onSubmit={handleSubmit} noValidate>
-      <h3>Contact</h3>
-      <label>Name
-        <input
-          value={data.name}
-          onChange={(e)=>setData({...data, name:e.target.value})}
-          required
-        />
+    <form className="panel fields" onSubmit={submit}>
+      <p className="eyebrow">
+        <b />
+        Get in touch
+      </p>
+      <h2>Contact</h2>
+      <p>Send feedback or recommend a shop for the directory.</p>
+      <label>
+        Your name
+        <input name="name" required maxLength="120" autoComplete="name" />
       </label>
-      <label>Email
+      <label>
+        Email
         <input
           type="email"
-          value={data.email}
-          onChange={(e)=>setData({...data, email:e.target.value})}
+          name="email"
           required
+          maxLength="254"
+          autoComplete="email"
         />
       </label>
-      <label>Message
-        <textarea
-          rows="5"
-          value={data.message}
-          onChange={(e)=>setData({...data, message:e.target.value})}
-          required
-        />
+      <label>
+        Message
+        <textarea rows="4" required name="message" maxLength="4000" />
       </label>
-      <button disabled={status.sending} type="submit">
-        {status.sending ? "Sending..." : "Send"}
+      <button className="button primary" disabled={state === "sending"}>
+        {state === "sending" ? "Sending…" : "Send message"}
       </button>
-      {status.msg && (
-        <p className={`form-note ${status.ok ? "ok" : "err"}`}>{status.msg}</p>
-      )}
+      <p className="form-feedback" role="status">
+        {state === "sent"
+          ? "Your message was sent. Thank you."
+          : state === "error"
+            ? "Your message could not be sent. Your draft is still here."
+            : ""}
+      </p>
     </form>
   );
 }

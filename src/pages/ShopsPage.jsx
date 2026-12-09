@@ -1,39 +1,49 @@
-import "../styles/ShopsPage.css";
-
+import { Link } from "react-router-dom";
+import { PageHeading } from "../components/UI";
+const disciplines = [
+  [
+    "Powertrain & tuning",
+    "Dyno tuning, diagnostics and engine support.",
+    "Ask about supported ECUs, fuel requirements and how the shop logs a baseline before tuning.",
+  ],
+  [
+    "Chassis & suspension",
+    "Alignment, brakes and suspension setup.",
+    "Bring your wheel and tire sizes, ride height and the kind of driving you want to set the car up for.",
+  ],
+  [
+    "Paint & detailing",
+    "Paint correction, wraps and protection.",
+    "Ask to see cured finishes in daylight and discuss which panels or trim will be removed.",
+  ],
+];
 export default function ShopsPage() {
   return (
-    <section className="page-wrap">
-      <h1>Shops Directory</h1>
-      <p>
-        Local BMW-friendly shops for tuning, installs, wraps, exhaust work, and more.
-        (This is where I’ll list trusted places.)
-      </p>
-
-      <section className="shops-grid">
-        <article className="shop-card">
-          <h2 className="shop-name">B58 Performance Garage</h2>
-          <p className="shop-desc">
-            Specializes in BMW turbo cars. Tunes, downpipes, plugs, and diagnostics.
-          </p>
-          <p className="shop-tagline">Stage 1 / Stage 2 support</p>
-        </article>
-
-        <article className="shop-card">
-          <h2 className="shop-name">Euro Wrap & Detail</h2>
-          <p className="shop-desc">
-            Vinyl wraps, paint correction, ceramic, interior detailing.
-          </p>
-          <p className="shop-tagline">Full body wrap-friendly</p>
-        </article>
-
-        <article className="shop-card">
-          <h2 className="shop-name">Custom Exhaust Lab</h2>
-          <p className="shop-desc">
-            Midpipe / muffler work, burble-friendly setups, stainless and tig welds.
-          </p>
-          <p className="shop-tagline">Can make it loud</p>
-        </article>
-      </section>
-    </section>
+    <div className="wrapper interior">
+      <PageHeading kicker="Workshop guide" title="Find your shop.">
+        Start with the work your BMW needs. The directory is open for
+        suggestions, and there are no confirmed listings yet.
+      </PageHeading>
+      <div className="guide-list">
+        {disciplines.map(([title, sub, body]) => (
+          <article key={title}>
+            <div>
+              <p className="eyebrow">{sub}</p>
+              <h2>{title}</h2>
+            </div>
+            <p>{body}</p>
+          </article>
+        ))}
+      </div>
+      <div className="callout">
+        <div>
+          <h2>Know a good BMW shop?</h2>
+          <p>Send its name, location, specialty and a public link.</p>
+        </div>
+        <Link className="button primary" to="/about">
+          Suggest a shop
+        </Link>
+      </div>
+    </div>
   );
 }

@@ -1,77 +1,105 @@
-import "../styles/BuildModal.css";
-
-function formatDate(ts) {
-  if (!ts) return "N/A";
-  const d = new Date(ts);
-  if (Number.isNaN(d.getTime())) return "N/A";
-  return d.toLocaleDateString();
-}
-
-export default function BuildModal({ open, build, onClose }) {
-  if (!open || !build) return null;
-
-  const img =
-    (Array.isArray(build.images) && build.images[0]?.src) || build.bg || "";
-
-  const whpLabel =
-    typeof build.whp === "number" && build.whp > 0 ? build.whp : "N/A";
-
-  const sixtyLabel =
-    typeof build.sixty130 === "number" && build.sixty130 > 0
-      ? build.sixty130
-      : "N/A";
-
+import { useEffect, useRef, useState } from "react";
+import { BuildPhoto } from "./BuildCard";
+import { Icon } from "./UI";
+export default function BuildModal({ build: b, onClose }) {
+  const dialog = useRef(null);
+  const [frame, setFrame] = useState(0);
+  useEffect(() => {
+    const el = dialog.current;
+    el.showModal();
+    const overflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      el.close();
+      document.body.style.overflow = overflow;
+    };
+  }, []);
+  const imgs = b.images?.length ? b.images : [{ src: b.image }];
   return (
-    <div className="build-modal-overlay" onClick={onClose}>
-      <div className="build-modal" onClick={(e) => e.stopPropagation()}>
-        <button className="build-modal-close" onClick={onClose}>
-          ×
-        </button>
-
-        {img && (
-          <img className="build-modal-image" src={img} alt={build.title} />
-        )}
-
-        <div className="build-modal-content">
-          <header className="build-modal-header">
-            <h2 className="build-modal-title">{build.title}</h2>
-            <p className="build-modal-user">
-              {build.user || build.instagram}
-            </p>
-          </header>
-
-          <div className="build-modal-stats">
-            <div className="stat">
-              <span className="stat-label">WHP</span>
-              <span className="stat-value">{whpLabel}</span>
-            </div>
-            <div className="stat">
-              <span className="stat-label">60–130</span>
-              <span className="stat-value">{sixtyLabel}</span>
-            </div>
-            <div className="stat">
-              <span className="stat-label">Created</span>
-              <span className="stat-value">
-                {formatDate(build.createdAt)}
+    <dialog
+      className="sheet"
+      aria-labelledby="sheet-title"
+      ref={dialog}
+      onCancel={(e) => {
+        e.preventDefault();
+        onClose();
+      }}
+      onClick={(e) => {
+        if (e.target === dialog.current) onClose();
+      }}
+    >
+      <div className="sheet-inner">
+        <div className="sheet-photo">
+          <BuildPhoto
+            src={imgs[frame].src}
+            alt={b.title + " photograph " + (frame + 1)}
+            loading="eager"
+          />
+          <button
+            autoFocus
+            className="round close-sheet"
+            onClick={onClose}
+            aria-label="Close build sheet"
+          >
+            <Icon name="close" />
+          </button>
+          {imgs.length > 1 && (
+            <div className="photo-controls">
+              <button
+                className="round"
+                aria-label="Previous photograph"
+                onClick={() =>
+                  setFrame((frame + imgs.length - 1) % imgs.length)
+                }
+              >
+                <Icon name="left" size={16} />
+              </button>
+              <span aria-live="polite">
+                {frame + 1} / {imgs.length}
               </span>
+              <button
+                className="round"
+                aria-label="Next photograph"
+                onClick={() => setFrame((frame + 1) % imgs.length)}
+              >
+                <Icon name="right" size={16} />
+              </button>
             </div>
+          )}
+        </div>
+        <div className="sheet-copy">
+          <p className="eyebrow">
+            <b />
+            {b.source === "editorial"
+              ? "Featured build sheet"
+              : "Registry build sheet"}
+          </p>
+          <h2 id="sheet-title">
+            {b.chassis && b.chassis + " "}
+            {b.title}
+          </h2>
+          {b.user && <p className="muted">{b.user}</p>}
+          <dl className="spec-grid">
+            <div>
+              <dt>Wheel horsepower</dt>
+              <dd>{b.whp > 0 ? b.whp + " whp" : "Unlisted"}</dd>
+            </div>
+            <div>
+              <dt>{b.drive ? "Drivetrain" : "60–130 mph"}</dt>
+              <dd>
+                {b.drive || (b.sixty130 > 0 ? b.sixty130 + " s" : "Unlisted")}
+              </dd>
+            </div>
+          </dl>
+          <h3>Build notes</h3>
+          <p>{b.meta || "No modifications listed."}</p>
+          <div className="tag-list">
+            {(b.tags || []).map((t) => (
+              <span key={t}>{t}</span>
+            ))}
           </div>
-
-          <div className="build-modal-chips">
-            {Array.isArray(build.chips) &&
-              build.chips.map((c) => (
-                <span key={c} className="chip dark">
-                  {c}
-                </span>
-              ))}
-          </div>
-
-          <section className="build-modal-section">
-            <h3 className="build-modal-subtitle">Modifications</h3>
-            <p className="build-modal-text">{build.meta || build.mods}</p>
-          </section>
         </div>
       </div>
-    </div>
+    </dialog>
   );
 }

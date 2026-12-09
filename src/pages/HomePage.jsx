@@ -1,141 +1,165 @@
-import "../styles/HomePage.css";
+import { useState } from "react";
+import { Link } from "react-router-dom";
+import { features, archivedBuilds, archivedParts } from "../lib/garage";
+import { fetchStats } from "../lib/api";
+import useResource from "../lib/useResource";
+import { Icon } from "../components/UI";
+import BuildCard from "../components/BuildCard";
+import BuildModal from "../components/BuildModal";
 
-import heroVideo from "../images/hero.mp4";
-import img540 from "../images/540.png";
-import imgM5 from "../images/m5.png";
-import imgM53 from "../images/340.png";
-
-function HomePage() {
+function LiveStats() {
+  const r = useResource(fetchStats);
+  const stats = r.data;
+  const live = r.status === "ready";
+  const power = archivedBuilds.map((b) => b.whp).filter((v) => v > 0);
+  const metrics = live
+    ? [
+        [stats.totalBuilds, "Registered builds"],
+        [stats.publishedThisWeek, "Added in 7 days"],
+        [
+          stats.averageTopTenWhp === null ? "No data" : stats.averageTopTenWhp,
+          "Top 10 avg. WHP",
+        ],
+      ]
+    : [
+        [archivedBuilds.length, "Archived builds"],
+        [archivedParts.length, "Archived parts"],
+        [Math.max(...power), "Peak archive WHP"],
+      ];
   return (
-    <main className="home-shell">
-      <section className="hero">
-        <div className="hero-bg">
-          <video
-            className="hero-video"
-            src={heroVideo}
-            autoPlay
-            muted
-            loop
-            playsInline
-          />
-        </div>
-
-        <div className="hero-inner">
-          <h1 className="hero-title">
-            Real BMW builds with real numbers.
-          </h1>
-
-          <p className="hero-desc">
-            Community builds with parts lists, dyno sheets, 60–130s, and shop
-            tags. Submit your own and get featured.
-          </p>
-
-          <div className="hero-buttons">
-            <a className="btn-primary" href="/bmdubreact/explore">
-              Explore Builds
-            </a>
-            <a className="btn-danger" href="/bmdubreact/submit">
-              Submit Build
-            </a>
-          </div>
-
-          <div className="hero-stats">
-            <div className="stat-card">
-              <div className="stat-value">---</div>
-              <div className="stat-label">Total Builds</div>
+    <section className="stats-strip" aria-labelledby="stats-heading">
+      <div className="wrapper stats-inner">
+        <div className="stats-intro">
+          <span className="micro">
+            {live ? "Live registry" : "Original archive"}
+          </span>
+          <h2 id="stats-heading">By the numbers</h2>
+          {!live && (
+            <div className="stats-status" role="status">
+              {r.status === "loading"
+                ? "Connecting to live totals…"
+                : "Live totals unavailable."}
+              {r.status === "error" && <button onClick={r.retry}>Retry</button>}
             </div>
-            <div className="stat-card">
-              <div className="stat-value">---</div>
-              <div className="stat-label">Published This Week</div>
-            </div>
-            <div className="stat-card">
-              <div className="stat-value">--- whp</div>
-              <div className="stat-label">Avg Top-10 Dyno</div>
-            </div>
-          </div>
+          )}
         </div>
-      </section>
-
-      {/* FEATURED BUILDS */}
-      <section className="featured-wrap">
-        <div className="featured-inner">
-          <h2 className="featured-title">Featured Builds</h2>
-
-          <div className="featured-grid">
-            {/* featured card 1 */}
-            <article className="featured-card">
-              <div
-                className="featured-img"
-                style={{
-                  backgroundImage: `url(${img540})`,
-                }}
-              />
-              <div className="featured-body">
-                <div className="featured-top">
-                  <div>G30 540i • E50 • Stage 2+</div>
-                  <strong>585 whp</strong>
-                </div>
-                <div className="featured-meta">
-                  B58 • xDrive • Pure800 • XHP • Catless DP
-                </div>
-                <div className="chip-row-tight">
-                  <span className="chip dark">E50</span>
-                  <span className="chip dark">Street</span>
-                  <span className="chip dark">Daily</span>
-                </div>
-              </div>
-            </article>
-
-            {/* featured card 2 */}
-            <article className="featured-card">
-              <div
-                className="featured-img"
-                style={{
-                  backgroundImage: `url(${imgM5})`,
-                }}
-              />
-              <div className="featured-body">
-                <div className="featured-top">
-                  <div>F90 M5 • E30 • Custom</div>
-                  <strong>710 whp</strong>
-                </div>
-                <div className="featured-meta">
-                  S63 • AWD • Intakes • Downpipes
-                </div>
-                <div className="chip-row-tight">
-                  <span className="chip dark">Drag</span>
-                  <span className="chip dark">E30</span>
-                </div>
-              </div>
-            </article>
-
-            {/* featured card 3 */}
-            <article className="featured-card">
-              <div
-                className="featured-img"
-                style={{
-                  backgroundImage: `url(${imgM53})`,
-                }}
-              />
-              <div className="featured-body">
-                <div className="featured-top">
-                  <div>F30 340i • 93 • OTS</div>
-                  <strong>440 whp</strong>
-                </div>
-                <div className="featured-meta">
-                  B58 • RWD • IC • DP
-                </div>
-                <div className="chip-row-tight">
-                  <span className="chip dark">Budget</span>
-                  <span className="chip dark">93</span>
-                </div>
-              </div>
-            </article>
-          </div>
-        </div>
-      </section>
-    </main>
+        <dl className="metric-list">
+          {metrics.map(([v, k]) => (
+            <div key={k}>
+              <dt>{k}</dt>
+              <dd>{v}</dd>
+            </div>
+          ))}
+        </dl>
+      </div>
+    </section>
   );
 }
-
-export default HomePage;
+export default function HomePage() {
+  const [selected, setSelected] = useState(null);
+  const [spot, setSpot] = useState(0);
+  const b = features[spot];
+  return (
+    <>
+      <section className="home-hero">
+        <div className="wrapper hero-grid">
+          <div className="hero-copy">
+            <p className="eyebrow">
+              <b />
+              Independent BMW registry
+            </p>
+            <h1>
+              Built to be
+              <br />
+              <em>driven.</em>
+            </h1>
+            <p className="hero-lede">
+              Inside the BMW community garage. Explore the parts, power figures
+              and people behind each build.
+            </p>
+            <div className="action-row">
+              <Link className="button primary" to="/explore">
+                <Icon name="book" size={18} />
+                Explore builds
+              </Link>
+              <Link className="button outline" to="/submit">
+                <Icon name="plus" size={18} />
+                Submit a build
+              </Link>
+            </div>
+          </div>
+          <figure className={"spotlight spotlight-" + spot}>
+            <img
+              src={b.image}
+              alt={b.chassis + " " + b.title + " featured build"}
+              fetchPriority="high"
+            />
+            <span className="photo-label">
+              <span /> Garage spotlight
+            </span>
+            <figcaption>
+              <div>
+                <span className="photo-code">
+                  {b.chassis} / {b.engine}
+                </span>
+                <button className="spot-title" onClick={() => setSelected(b)}>
+                  {b.title}
+                </button>
+                <p>
+                  {b.whp} WHP <i /> {b.tune}
+                </p>
+              </div>
+              <div className="spot-controls">
+                <button
+                  aria-label="Previous spotlight build"
+                  onClick={() =>
+                    setSpot((spot + features.length - 1) % features.length)
+                  }
+                >
+                  <Icon name="left" size={17} />
+                </button>
+                <span
+                  aria-label={"Build " + (spot + 1) + " of " + features.length}
+                >
+                  {String(spot + 1).padStart(2, "0")}
+                  <i>/</i>03
+                </span>
+                <button
+                  aria-label="Next spotlight build"
+                  onClick={() => setSpot((spot + 1) % features.length)}
+                >
+                  <Icon name="right" size={17} />
+                </button>
+              </div>
+            </figcaption>
+          </figure>
+        </div>
+      </section>
+      <LiveStats />
+      <section className="wrapper featured">
+        <div className="section-head">
+          <div>
+            <p className="eyebrow">
+              <b />
+              From the garage
+            </p>
+            <h2>
+              Featured builds<span>.</span>
+            </h2>
+          </div>
+          <Link className="underlink" to="/explore">
+            View registry
+          </Link>
+        </div>
+        <div className="card-grid">
+          {[features[1], features[0], features[2]].map((b) => (
+            <BuildCard key={b.id} build={b} onClick={() => setSelected(b)} />
+          ))}
+        </div>
+      </section>
+      {selected && (
+        <BuildModal build={selected} onClose={() => setSelected(null)} />
+      )}
+    </>
+  );
+}

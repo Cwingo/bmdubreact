@@ -1,0 +1,10 @@
+{
+  "/": ["BMDub Network | The BMW build registry", "Explore BMW build sheets, compare reported wheel horsepower and 60–130 mph times, and share what went into your own build."],
+  "/explore": ["Explore BMW builds | BMDub Network", "Browse BMW build sheets with photos, modifications, fuel setups and performance figures from the BMDub garage."],
+  "/leaderboard": ["Performance leaderboard | BMDub Network", "Compare BMW builds by reported wheel horsepower and 60–130 mph times."],
+  "/parts": ["Parts catalog | BMDub Network", "Explore BMW modifications by part, brand and category in the BMDub parts catalog."],
+  "/submit": ["Submit a build | BMDub Network", "Share your BMW, its modifications and its performance figures with the BMDub community."],
+  "/shops": ["Shop guide | BMDub Network", "Explore the shop guide for BMW tuning, installation and detailing."],
+  "/about": ["About the project | BMDub Network", "Meet Chris Wingo and learn about the independent BMW community project behind the BMDub build registry."],
+  "/404": ["Page not found | BMDub Network", "Return to the BMDub garage to browse BMW build sheets and performance figures."]
+}

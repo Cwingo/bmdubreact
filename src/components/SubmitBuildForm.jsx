@@ -1,217 +1,183 @@
 import { useState } from "react";
-import { createBuild } from "../lib/api";
-import "../styles/SubmitBuildForm.css";
+import { Link } from "react-router-dom";
+import { createBuild, updateEntry } from "../lib/api";
+import { rememberKey, ownerKey } from "../lib/ownership";
 
-export default function SubmitBuildForm() {
-  const [formData, setFormData] = useState({
-    car: "",
-    instagram: "",
-    mods: "",
-    image: "",
-  });
-
-  const [errors, setErrors] = useState({});
-  const [status, setStatus] = useState("idle");
-  const [serverErrors, setServerErrors] = useState([]);
-
-  const validate = () => {
-    const newErrors = {};
-    const { car, instagram, mods, image } = formData;
-
-    if (!car || car.trim().length < 2 || car.trim().length > 100) {
-      newErrors.car = "Car / Model must be 2–100 characters.";
-    }
-
-    if (!instagram || instagram.trim().length < 2 || instagram.trim().length > 50) {
-      newErrors.instagram = "Instagram must be 2–50 characters.";
-    }
-
-    if (!mods || mods.trim().length < 5 || mods.trim().length > 500) {
-      newErrors.mods = "Mod list must be 5–500 characters.";
-    }
-
-
-if (image && image.trim() !== "") {
-  try {
-    new URL(image.trim());
-  } catch {
-    newErrors.image = "Image must be a valid URL.";
-  }
-}
-
-    return newErrors;
-  };
-
-  const handleChange = (e) => {
-    const { name, value } = e.target;
-
-    setFormData((prev) => ({
-      ...prev,
-      [name]: value,
-    }));
-
-    setErrors((prev) => ({
-      ...prev,
-      [name]: "",
-    }));
-
-    setStatus("idle");
-    setServerErrors([]);
-  };
-
-  const handleSubmit = async (e) => {
+export default function SubmitBuildForm({ build, onDone, onCancel } = {}) {
+  const [status, setStatus] = useState("idle"),
+    [message, setMessage] = useState("");
+  async function submit(e) {
     e.preventDefault();
-
-    const newErrors = validate();
-    if (Object.keys(newErrors).length > 0) {
-      setErrors(newErrors);
+    if (status === "sending") return;
+    const form = e.currentTarget,
+      raw = Object.fromEntries(new FormData(form));
+    const payload = {
+      car: raw.car.trim(),
+      instagram: raw.instagram.trim(),
+      mods: raw.mods.trim(),
+      image: raw.image.trim(),
+    };
+    if (raw.whp !== "") payload.whp = Number(raw.whp);
+    if (raw.sixty130 !== "") payload.sixty130 = Number(raw.sixty130);
+    if (
+      payload.car.length < 2 ||
+      payload.instagram.length < 2 ||
+      payload.mods.length < 5
+    ) {
       setStatus("error");
+      setMessage(
+        "Please include a model, an owner handle and at least five characters of build notes.",
+      );
       return;
     }
-
-    setStatus("submitting");
-    setServerErrors([]);
-
+    setStatus("sending");
+    setMessage("");
     try {
-      const payload = {
-        car: formData.car.trim(),
-        instagram: formData.instagram.trim(),
-        mods: formData.mods.trim(),
-        image: formData.image.trim(),
-      };
-
-      await createBuild(payload);
-
-      setFormData({
-        car: "",
-        instagram: "",
-        mods: "",
-        image: "",
-      });
-
-      setStatus("success");
+      if (build) {
+        await updateEntry("builds", build.id, ownerKey("builds", build.id), {
+          ...payload,
+          tags: build.tags || [],
+          chips: build.chips || [],
+        });
+        onDone();
+        return;
+      }
+      const result = await createBuild(payload);
+      rememberKey("builds", result.item.id, result.editToken);
+      form.reset();
+      setStatus("sent");
     } catch (err) {
-      console.error("Create build failed:", err);
       setStatus("error");
-      setServerErrors(err.validationErrors || []);
+      const validation = err.validationErrors
+        ?.map((e) => e.message)
+        .filter(Boolean)
+        .join(" ");
+      setMessage(
+        validation ||
+          (err.status === 429
+            ? err.message
+            : "The registry did not confirm your submission. Your draft is still here. Check the build registry before retrying."),
+      );
     }
-  };
-
+  }
   return (
-    <div className="submit-build">
-      <div className="submit-build__card">
-        <form
-          className="submit-build__grid"
-          onSubmit={handleSubmit}
-          noValidate
-        >
-          <div className="submit-build__field">
-            <label className="submit-build__label" htmlFor="car">
-              Car / Model
-            </label>
-            <input
-              id="car"
-              className="submit-build__input"
-              type="text"
-              name="car"
-              placeholder="2020 BMW 540i xDrive"
-              value={formData.car}
-              onChange={handleChange}
-            />
-            {errors.car && (
-              <p className="submit-build__error">{errors.car}</p>
-            )}
-          </div>
-
-          <div className="submit-build__field">
-            <label className="submit-build__label" htmlFor="instagram">
-              Instagram / @
-            </label>
-            <input
-              id="instagram"
-              className="submit-build__input"
-              type="text"
-              name="instagram"
-              placeholder="@chris540"
-              value={formData.instagram}
-              onChange={handleChange}
-            />
-            {errors.instagram && (
-              <p className="submit-build__error">{errors.instagram}</p>
-            )}
-          </div>
-
-          <div className="submit-build__field submit-build__span">
-            <label className="submit-build__label" htmlFor="image">
-              Image URL
-            </label>
-            <input
-              id="image"
-              className="submit-build__input"
-              type="url"
-              name="image"
-              placeholder="https://example.com/your-car.jpg"
-              value={formData.image}
-              onChange={handleChange}
-            />
-            {errors.image && (
-              <p className="submit-build__error">{errors.image}</p>
-            )}
-          </div>
-
-          <div className="submit-build__field submit-build__span">
-            <label className="submit-build__label" htmlFor="mods">
-              Mod list
-            </label>
-            <textarea
-              id="mods"
-              className="submit-build__textarea"
-              name="mods"
-              placeholder="Downpipe, tune, charge pipe, coilovers..."
-              rows={8}
-              value={formData.mods}
-              onChange={handleChange}
-            />
-            {errors.mods && (
-              <p className="submit-build__error">{errors.mods}</p>
-            )}
-          </div>
-
-          <div className="submit-build__actions submit-build__span">
-            <button
-              type="submit"
-              className="submit-build__btn"
-              disabled={status === "submitting"}
-            >
-              {status === "submitting" ? "Submitting..." : "Submit Build"}
-            </button>
-
-            {status === "success" && (
-              <p className="submit-build__status submit-build__status--success">
-                ✅ Build submitted successfully!
-              </p>
-            )}
-
-            {status === "error" && !serverErrors.length && (
-              <p className="submit-build__status submit-build__status--error">
-                Something went wrong submitting your build. Check your
-                fields and try again.
-              </p>
-            )}
-
-            {status === "error" && serverErrors.length > 0 && (
-              <div className="submit-build__status submit-build__status--error">
-                <p>Server rejected your submission:</p>
-                <ul>
-                  {serverErrors.map((err, idx) => (
-                    <li key={idx}>{err.message}</li>
-                  ))}
-                </ul>
-              </div>
-            )}
-          </div>
-        </form>
+    <form className="panel fields submission" onSubmit={submit}>
+      <p className="eyebrow">
+        <b />
+        Build sheet
+      </p>
+      <h2>{build ? "Edit your build" : "Your setup"}</h2>
+      <p>
+        Required fields are marked with an asterisk. Your handle and build
+        details will be public. Editing access is saved in this browser.
+      </p>
+      <div className="field-pair">
+        <label>
+          Car / model *
+          <input
+            defaultValue={build?.title}
+            name="car"
+            required
+            minLength="2"
+            maxLength="100"
+            placeholder="G30 BMW 540i"
+          />
+        </label>
+        <label>
+          Owner handle *
+          <input
+            defaultValue={build?.user}
+            name="instagram"
+            required
+            minLength="2"
+            maxLength="50"
+            placeholder="@yourhandle"
+          />
+        </label>
       </div>
-    </div>
+      <label>
+        Modifications *
+        <textarea
+          defaultValue={build?.meta}
+          name="mods"
+          rows="4"
+          required
+          minLength="5"
+          maxLength="500"
+          placeholder="List your engine, hardware, fuel and tune."
+        />
+      </label>
+      <label>
+        Photo URL
+        <input
+          type="url"
+          name="image"
+          defaultValue={build?.originalImage || build?.image}
+          maxLength="2048"
+          pattern="https://.+"
+          placeholder="https://example.com/build.jpg"
+        />
+        <small>Use a public HTTPS link to a photo you can share.</small>
+      </label>
+      <div className="field-pair">
+        <label>
+          Wheel horsepower
+          <input
+            type="number"
+            name="whp"
+            defaultValue={build?.whp || ""}
+            max="10000"
+            min="0.1"
+            step="any"
+            placeholder="whp"
+          />
+        </label>
+        <label>
+          60–130 mph time
+          <input
+            type="number"
+            name="sixty130"
+            defaultValue={build?.sixty130 || ""}
+            max="3600"
+            min="0.01"
+            step="any"
+            placeholder="seconds"
+          />
+        </label>
+      </div>
+      <div className="action-row">
+        <button className="button primary" disabled={status === "sending"}>
+          {status === "sending"
+            ? "Saving…"
+            : build
+              ? "Save changes"
+              : "Publish build"}
+        </button>
+        {build && (
+          <button
+            className="button outline"
+            type="button"
+            disabled={status === "sending"}
+            onClick={onCancel}
+          >
+            Cancel
+          </button>
+        )}
+      </div>
+      <div role="status" className="form-feedback">
+        {status === "sent" ? (
+          <>
+            Your build was published.{" "}
+            <Link to="/explore">Open the registry</Link>.
+          </>
+        ) : status === "error" ? (
+          message
+        ) : status === "sending" ? (
+          "Waiting for the registry to confirm your build."
+        ) : (
+          ""
+        )}
+      </div>
+    </form>
   );
 }

@@ -1,29 +1,24 @@
-// sections
-import SubmitBuildForm from "../components/SubmitBuildForm.jsx";
-import "../styles/SubmitBuildForm.css";
-import m340 from "../images/m340.png";
-
+import { PageHeading } from "../components/UI";
+import SubmitBuildForm from "../components/SubmitBuildForm";
+import photo from "../media/340i-garage.webp";
 export default function SubmitPage() {
   return (
-    <main className="submit-shell">
-      {/* header */}
-      <section className="section-header">
-        <h1 className="section-title">
-          <span className="section-bar" /> Submit Your Build
-        </h1>
-        <p className="section-desc">Send in your car to get featured.</p>
-      </section>
-
-      {/* layout */}
-      <section className="submit-grid">
+    <div className="wrapper interior">
+      <PageHeading kicker="Community submissions" title="Add your build.">
+        Tell the garage what you drive and what you changed. Include the numbers
+        you have and leave the rest open.
+      </PageHeading>
+      <div className="submit-grid">
         <SubmitBuildForm />
-
         <aside className="submit-aside">
-          <div className="aside-frame">
-            <img src={m340} alt="BMW M340 build" />
+          <img src={photo} alt="A BMW 340i in a parking garage" />
+          <div>
+            <p className="eyebrow">From the archive</p>
+            <h2>F30 340i</h2>
+            <p>B58 · Rear-wheel drive · 93 octane</p>
           </div>
         </aside>
-      </section>
-    </main>
+      </div>
+    </div>
   );
 }

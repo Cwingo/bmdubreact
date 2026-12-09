@@ -1,131 +1,95 @@
 import { useState } from "react";
-import "../styles/LeaderboardPage.css";
-
-function LeaderboardPage() {
-  const [tab, setTab] = useState("dyno");
-
-  const dynoRows = [
-    { rank: 1, model: "F90 M5",  hp: 710, user: "@user123" },
-    { rank: 2, model: "G30 540i", hp: 585, user: "@user456" },
-    { rank: 3, model: "F30 340i", hp: 440, user: "@user789" },
-  ];
-
-  const raceRows = [
-    { rank: 1, model: "G80 M3C", stat: "10.6 @ 130", user: "@trackstar" },
-    { rank: 2, model: "F87 M2C", stat: "10.9 @ 126", user: "@boosted" },
-    { rank: 3, model: "F82 M4",  stat: "11.1 @ 124", user: "@b58boy" },
-  ];
-
+import { Link } from "react-router-dom";
+import { fetchBuilds } from "../lib/api";
+import { archivedBuilds } from "../lib/garage";
+import useResource from "../lib/useResource";
+import BuildModal from "../components/BuildModal";
+import { PageHeading, ResourceNote } from "../components/UI";
+export function rankedBuilds(builds, metric) {
+  return builds
+    .filter((b) => Number.isFinite(b[metric]) && b[metric] > 0)
+    .sort((a, b) =>
+      metric === "whp" ? b.whp - a.whp : a.sixty130 - b.sixty130,
+    );
+}
+export default function LeaderboardPage() {
+  const r = useResource(fetchBuilds);
+  const [metric, setMetric] = useState("whp"),
+    [selected, setSelected] = useState(null);
+  const rows = rankedBuilds(r.data ?? archivedBuilds, metric);
   return (
-    <main className="leaderboard-page page">
-      <section className="lb-hero">
-        <div className="lb-hero-inner container">
-          <div className="lb-hero-heading">
-            <div className="lb-hero-lines">
-              <span className="lb-line blue" />
-              <span className="lb-line red" />
-            </div>
-            <h1 className="lb-title">Leaderboard</h1>
-            <p className="lb-sub">Dyno Times • Races • Community Rankings</p>
-          </div>
-        </div>
-      </section>
-
-      <section className="lb-content-wrap container">
-        <div className="lb-tabs" role="tablist" aria-label="Leaderboard tabs">
+    <div className="wrapper interior">
+      <PageHeading kicker="Performance index" title="Leaderboard.">
+        Compare reported wheel horsepower and 60–130 mph times across the
+        garage. Only builds with a figure for the selected metric are ranked.
+      </PageHeading>
+      <ResourceNote resource={r} />
+      <div className="segmented" aria-label="Ranking metric">
+        {[
+          ["whp", "Wheel horsepower"],
+          ["sixty130", "60–130 mph"],
+        ].map(([key, label]) => (
           <button
-            className={`lb-tab ${tab === "dyno" ? "active" : ""}`}
-            role="tab"
-            aria-selected={tab === "dyno"}
-            onClick={() => setTab("dyno")}
+            key={key}
+            aria-pressed={metric === key}
+            onClick={() => setMetric(key)}
           >
-            Dyno Times
+            {label}
           </button>
-          <button
-            className={`lb-tab ${tab === "races" ? "active" : ""}`}
-            role="tab"
-            aria-selected={tab === "races"}
-            onClick={() => setTab("races")}
-          >
-            Races
-          </button>
-        </div>
-
-        {/* tables */}
-        {tab === "dyno" ? (
-          <div className="lb-table-wrap card">
-            <table className="lb-table">
-              <thead>
-                <tr>
-                  <th className="rank-col">Rank</th>
-                  <th>Model</th>
-                  <th>Horsepower</th>
-                  <th>User</th>
+        ))}
+      </div>
+      {rows.length ? (
+        <div className="table-scroll">
+          <table className="ranking">
+            <caption className="sr-only">
+              {metric === "whp"
+                ? "Wheel horsepower rankings"
+                : "60–130 mph rankings"}
+            </caption>
+            <thead>
+              <tr>
+                <th scope="col">Rank</th>
+                <th scope="col">Build / owner</th>
+                <th scope="col">{metric === "whp" ? "Power" : "Time"}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((b, i) => (
+                <tr key={b.id}>
+                  <td>{String(i + 1).padStart(2, "0")}</td>
+                  <td>
+                    <button
+                      className="rank-name"
+                      onClick={() => setSelected(b)}
+                    >
+                      {b.title}
+                    </button>
+                    <small>{b.user}</small>
+                  </td>
+                  <td>
+                    {b[metric]} <small>{metric === "whp" ? "WHP" : "s"}</small>
+                  </td>
                 </tr>
-              </thead>
-              <tbody>
-                {dynoRows.map((r) => (
-                  <tr key={r.rank}>
-                    <td className="rank-col">{r.rank}</td>
-                    <td className="model-col">{r.model}</td>
-                    <td>{r.hp}</td>
-                    <td>{r.user}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        ) : (
-          <div className="lb-table-wrap card">
-            <table className="lb-table">
-              <thead>
-                <tr>
-                  <th className="rank-col">Rank</th>
-                  <th>Model</th>
-                  <th>1/4 Mile</th>
-                  <th>User</th>
-                </tr>
-              </thead>
-              <tbody>
-                {raceRows.map((r) => (
-                  <tr key={r.rank}>
-                    <td className="rank-col">{r.rank}</td>
-                    <td className="model-col">{r.model}</td>
-                    <td>{r.stat}</td>
-                    <td>{r.user}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-
-        <div className="lb-video card">
-          <div className="lb-video-head">
-            <span className="lb-badge">Dyno Pull</span>
-            <div className="lb-video-meta">
-              <strong>2021 BMW M5 • Stage 2</strong>
-              <span>AWD • Meth • Downpipes • Tune</span>
-            </div>
-          </div>
-
-          <div className="lb-video-frame">
-            <iframe
-              title="BMW Build Showcase"
-              src="https://www.youtube.com/embed/BVajDIDtVJc?si=ZIQTv7YHG6r7aclf"
-              loading="lazy"
-              frameBorder="0"
-              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-              referrerPolicy="strict-origin-when-cross-origin"
-              allowFullScreen
-            />
-          </div>
-
-          <p className="lb-video-notes">Peak 710 whp, 0–60 in 3.1s.</p>
+              ))}
+            </tbody>
+          </table>
         </div>
-      </section>
-    </main>
+      ) : (
+        <div className="empty">
+          <h2>No figures recorded yet</h2>
+          <p>
+            A build needs a{" "}
+            {metric === "whp" ? "wheel horsepower figure" : "60–130 time"} to
+            appear here.
+          </p>
+          <Link className="button primary" to="/submit">
+            Add your build
+          </Link>
+        </div>
+      )}
+      {selected && (
+        <BuildModal build={selected} onClose={() => setSelected(null)} />
+      )}
+    </div>
   );
 }
-
-export default LeaderboardPage;

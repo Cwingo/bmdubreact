@@ -1,42 +1,37 @@
-import "../styles/AboutPage.css";
-import meabout from "../images/meabout.png";
-import ContactForm from "../components/ContactForm.jsx";
-
-function AboutPage() {
+import { PageHeading } from "../components/UI";
+import ContactForm from "../components/ContactForm";
+import about from "../media/about.webp";
+export default function AboutPage() {
   return (
-    <main className="page-shell about-shell">
-      {/* header */}
-      <section className="section-header">
-        <h1 className="section-title">
-          <span className="section-bar" /> About
-        </h1>
-        <p className="section-desc">
-          The bmDub network was created to showcase real BMW builds with verified
-          numbers, quality mods, and real owners.
-        </p>
-      </section>
-
-      {/* content */}
-      <section className="about-content">
-        <div className="about-text">
-          <h2>Meet the Creator</h2>
-          <p>
-            bmDub network is a student project prototype showing how a community
-            could share BMW builds, link parts, tag shops, and post real results.
-          </p>
+    <div className="wrapper interior">
+      <PageHeading kicker="Behind the registry" title="About BMDub.">
+        An independent garage for the details that rarely fit in a photo
+        caption.
+      </PageHeading>
+      <div className="about-grid">
+        <div className="about-story">
+          <img src={about} alt="Chris Wingo’s BMW at a fueling station" />
+          <div>
+            <p className="eyebrow">
+              <b />
+              Creator’s note
+            </p>
+            <h2>Chris Wingo</h2>
+            <p>
+              I started BMDub as a student project for BMW enthusiasts. I wanted
+              a place to see what went into a build, from the hardware under the
+              hood to the numbers an owner records.
+            </p>
+            <a
+              className="underlink"
+              href="https://github.com/Cwingo/bmdubreact"
+            >
+              View the project on GitHub
+            </a>
+          </div>
         </div>
-
-        <div className="about-image">
-          <img src={meabout} alt="Chris Wingo's BMW" />
-        </div>
-      </section>
-
-      {/* contact form */}
-      <section className="about-form">
         <ContactForm />
-      </section>
-    </main>
+      </div>
+    </div>
   );
 }
-
-export default AboutPage;

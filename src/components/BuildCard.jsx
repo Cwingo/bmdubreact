@@ -1,30 +1,71 @@
-import "../styles/BuildCard.css";
-import { API_BASE_URL } from "../lib/api";
-
-function resolveImage(img) {
-  if (!img) return "";
-  if (img.startsWith("http")) return img;
-  return `${API_BASE_URL}${img}`;
+import { useState } from "react";
+import { Icon } from "./UI";
+export function BuildPhoto({ src, alt, loading = "lazy", className = "" }) {
+  const [failed, setFailed] = useState("");
+  return src && src !== failed ? (
+    <img
+      className={className}
+      src={src}
+      alt={alt}
+      referrerPolicy="no-referrer"
+      loading={loading}
+      onError={() => setFailed(src)}
+    />
+  ) : (
+    <span
+      role="img"
+      aria-label="No build photo"
+      className={"photo-placeholder " + className}
+    >
+      <Icon name="image" size={36} />
+      <span>No photo</span>
+    </span>
+  );
 }
-
-export default function BuildCard({ build, onClick }) {
-  const imgSrc = resolveImage(build.image);
-
+export default function BuildCard({ build: b, onClick }) {
+  const editorial = b.source === "editorial";
   return (
-    <article className="build-card" onClick={onClick}>
-      <div
-        className="build-card-img"
-        style={{ backgroundImage: `url(${imgSrc})` }}
-      />
-      <div className="build-card-body">
-        <div className="build-card-toprow">
-          <h3 className="build-card-title">{build.title}</h3>
-          <strong className="build-card-whp">
-            {build.whp ? `${build.whp} whp` : "—"}
-          </strong>
+    <article className="build-card">
+      <button
+        className="card-button"
+        onClick={onClick}
+        aria-label={
+          "Open " +
+          (b.chassis ? b.chassis + " " : "") +
+          b.title +
+          " build sheet"
+        }
+      >
+        <div className="card-photo">
+          <BuildPhoto src={b.image} alt={b.title} />
+          {b.engine && <span className="photo-tag">{b.engine}</span>}
         </div>
-        <div className="build-card-meta">{build.meta}</div>
-      </div>
+        <div className="card-info">
+          <span className="metadata">
+            {editorial ? b.tune : b.user || "Community build"}
+          </span>
+          <h3>
+            {b.chassis && <span>{b.chassis} </span>}
+            {b.title}
+          </h3>
+          <div className="card-bottom">
+            <span>
+              {(editorial ? b.tags : b.chips || b.tags || [])
+                .slice(0, 2)
+                .join(" / ") || "Build sheet"}
+            </span>
+            <strong>
+              {b.whp > 0 ? (
+                <>
+                  {b.whp} <small>WHP</small>
+                </>
+              ) : (
+                "View specs"
+              )}
+            </strong>
+          </div>
+        </div>
+      </button>
     </article>
   );
 }

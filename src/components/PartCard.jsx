@@ -1,23 +1,26 @@
-import "../styles/PartCard.css";
-
-export default function PartCard({ part }) {
-  const { name, brand, price, image, category } = part || {};
-
+import { BuildPhoto } from "./BuildCard";
+export default function PartCard({ part: p }) {
+  const price =
+    typeof p.price === "number"
+      ? new Intl.NumberFormat("en-US", {
+          style: "currency",
+          currency: "USD",
+          maximumFractionDigits: 2,
+        }).format(p.price)
+      : "Unlisted";
   return (
     <article className="part-card">
-      <div className="part-card-img">
-        <img src={image} alt={name || "Part"} loading="lazy" />
+      <div className="part-photo">
+        <BuildPhoto src={p.image} alt={p.name} />
       </div>
-
-      <div className="part-card-body">
-        <h3 className="part-title">{name}</h3>
-        <div className="part-meta">
-          {brand && <span className="brand">{brand}</span>}
-          {category && <span className="category">{category}</span>}
+      <div className="card-info">
+        <span className="metadata">{p.category}</span>
+        <h3>{p.name}</h3>
+        <div className="card-bottom">
+          <span>{p.brand}</span>
+          <strong>{price}</strong>
         </div>
-        {price && <div className="part-price">{price}</div>}
       </div>
     </article>
   );
 }
-

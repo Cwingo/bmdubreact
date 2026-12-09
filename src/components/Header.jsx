@@ -1,129 +1,81 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, NavLink, useLocation } from "react-router-dom";
-import "../styles/Header.css";
-import logo from "../images/logo.png";
+import { Mark, Icon } from "./UI";
+import updatePageHead from "../lib/page-head";
 
+const nav = [
+  ["/", "Home"],
+  ["/explore", "Explore"],
+  ["/leaderboard", "Leaderboard"],
+  ["/parts", "Parts"],
+  ["/shops", "Shops"],
+  ["/about", "About"],
+];
 export default function Header() {
   const [open, setOpen] = useState(false);
-  const [scrolled, setScrolled] = useState(false);
-  const navRef = useRef(null);
-  const lineRef = useRef(null);
-  const progressRef = useRef(null);
-  const location = useLocation();
-
+  const toggle = useRef(null);
+  const { pathname } = useLocation();
+  const previous = useRef(pathname);
   useEffect(() => {
-    function onScroll() {
-      const y = window.scrollY || document.documentElement.scrollTop;
-      setScrolled(y > 8);
-
-      const scrollTop = document.documentElement.scrollTop;
-      const scrollHeight =
-        document.documentElement.scrollHeight -
-        document.documentElement.clientHeight;
-      const pct = scrollHeight > 0 ? (scrollTop / scrollHeight) * 100 : 0;
-      if (progressRef.current) {
-        progressRef.current.style.width = pct + "%";
-      }
+    setOpen(false);
+    if (previous.current !== pathname) {
+      previous.current = pathname;
+      window.scrollTo(0, 0);
+      document.getElementById("main-content")?.focus({ preventScroll: true });
     }
-    onScroll();
-    window.addEventListener("scroll", onScroll, { passive: true });
-    return () => window.removeEventListener("scroll", onScroll);
-  }, []);
-
-  useEffect(() => {
-    moveMagicLineToActive();
-    function onResize() {
-      moveMagicLineToActive();
-    }
-    window.addEventListener("resize", onResize);
-    return () => window.removeEventListener("resize", onResize);
-    // eslint-disable-next-line
-  }, [location.pathname]);
-
-  function moveMagicLineTo(el) {
-    if (!el || !lineRef.current) return;
-    const rect = el.getBoundingClientRect();
-    const parent = navRef.current?.getBoundingClientRect();
-    if (!parent) return;
-    const left = rect.left - parent.left;
-    lineRef.current.style.width = rect.width + "px";
-    lineRef.current.style.transform = `translateX(${left}px)`;
-    lineRef.current.style.opacity = 1;
-  }
-
-  function moveMagicLineToActive() {
-    const active = navRef.current?.querySelector(".nav-link.active");
-    moveMagicLineTo(active);
-  }
-
-  function handleEnter(e) {
-    moveMagicLineTo(e.currentTarget);
-  }
-
-  function handleLeave() {
-    moveMagicLineToActive();
-  }
-
-  function linkCls({ isActive }) {
-    return "nav-link" + (isActive ? " active" : "");
-  }
-
+    updatePageHead(pathname);
+  }, [pathname]);
   return (
-    <header className={`site-header ${scrolled ? "is-scrolled" : ""}`}>
-      <div className={`scroll-progress`} ref={progressRef} />
-      <div className={`bar ${scrolled ? "is-shrink" : ""}`}>
-        <Link to="/" className="brand" onClick={() => setOpen(false)}>
-          <img src={logo} alt="bmDub network" className="brand-logo" />
-          <span className="brand-text">BMDUB NETWORK</span>
-        </Link>
-
-        <button
-          className={`hamburger ${open ? "is-open" : ""}`}
-          aria-label="Toggle menu"
-          aria-expanded={open}
-          onClick={() => setOpen((v) => !v)}
-        >
-          <span />
-          <span />
-          <span />
-        </button>
-
-        <nav
-          ref={navRef}
-          className={`nav ${open ? "nav-open" : ""}`}
+    <header
+      className="header"
+      onKeyDown={(e) => {
+        if (e.key === "Escape" && open) {
+          setOpen(false);
+          toggle.current?.focus();
+        }
+      }}
+    >
+      <a className="skip" href="#main-content">
+        Skip to content
+      </a>
+      <div className="wrapper topbar">
+        <Link
+          to="/"
+          className="brand-link"
+          aria-label="BMDub Network home"
           onClick={() => setOpen(false)}
-          onMouseLeave={handleLeave}
         >
-          <NavLink className={linkCls} to="/" onMouseEnter={handleEnter}>
-            Home
-          </NavLink>
-          <NavLink className={linkCls} to="/explore" onMouseEnter={handleEnter}>
-            Explore
-          </NavLink>
-          <NavLink className={linkCls} to="/submit" onMouseEnter={handleEnter}>
-            Submit Build
-          </NavLink>
+          <Mark />
+        </Link>
+        <button
+          ref={toggle}
+          className="menu-toggle"
+          aria-label={open ? "Close navigation" : "Open navigation"}
+          aria-controls="main-nav"
+          aria-expanded={open}
+          onClick={() => setOpen(!open)}
+        >
+          <Icon name={open ? "close" : "menu"} />
+        </button>
+        <nav
+          id="main-nav"
+          aria-label="Primary"
+          className={open ? "links is-open" : "links"}
+        >
+          {nav.map(([to, label]) => (
+            <NavLink key={to} to={to} end onClick={() => setOpen(false)}>
+              {label}
+            </NavLink>
+          ))}
           <NavLink
-            className={linkCls}
-            to="/leaderboard"
-            onMouseEnter={handleEnter}
+            to="/submit"
+            className="nav-submit"
+            onClick={() => setOpen(false)}
           >
-            Leaderboard
+            <Icon name="plus" size={16} /> Submit build
           </NavLink>
-          <NavLink className={linkCls} to="/parts" onMouseEnter={handleEnter}>
-            Parts
-          </NavLink>
-          <NavLink className={linkCls} to="/shops" onMouseEnter={handleEnter}>
-            Shops
-          </NavLink>
-          <NavLink className={linkCls} to="/about" onMouseEnter={handleEnter}>
-            About
-          </NavLink>
-
-          <div aria-hidden className="magic-line" ref={lineRef} />
         </nav>
       </div>
-      <div className="bmw-stripe" />
     </header>
   );
 }
