@@ -41,7 +41,11 @@ export default function PartEditor({ part, onDone, onCancel }) {
           : "Your catalog entry was added.",
       );
     } catch (err) {
-      if (err.validationErrors?.length) {
+      if (err.status === 409 && err.code === "DUPLICATE_PART") {
+        setError(
+          "This exact part is already in the catalog. Review your details or cancel to return to the catalog.",
+        );
+      } else if (err.validationErrors?.length) {
         setError(showServerErrors(form, err.validationErrors));
       } else {
         setError(
@@ -55,7 +59,11 @@ export default function PartEditor({ part, onDone, onCancel }) {
     }
   }
   return (
-    <form className="panel fields part-editor" onSubmit={submit}>
+    <form
+      className="panel fields part-editor"
+      onSubmit={submit}
+      onChange={() => setError("")}
+    >
       <p className="eyebrow">
         <b />
         Catalog submission

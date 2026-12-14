@@ -257,3 +257,68 @@ test("a part save preserves the draft and associates server feedback with the re
   expect(brand).toHaveValue("OEM");
   expect(onDone).not.toHaveBeenCalled();
 });
+
+test.each(["create", "edit"])(
+  "parts %s explains a duplicate and keeps the draft available for correction",
+  async (mode) => {
+    const editing = mode === "edit";
+    const onDone = vi.fn();
+    const item = {
+      name: "Street brake pads",
+      brand: "Brembo",
+      category: "Brakes",
+      price: 163.84,
+      image: "https://example.com/pads.jpg",
+    };
+    if (editing) rememberKey("parts", "pads", token);
+    render(
+      <PartEditor
+        part={editing ? { _id: "pads", ...item } : undefined}
+        onDone={onDone}
+      />,
+    );
+    const save = screen.getByRole("button", {
+      name: editing ? "Save changes" : "Publish part",
+    });
+    const form = save.form;
+    if (!editing) {
+      for (const [field, value] of Object.entries(item)) {
+        fireEvent.change(form.elements.namedItem(field), {
+          target: { value: String(value) },
+        });
+      }
+    }
+    response(
+      {
+        ok: false,
+        code: "DUPLICATE_PART",
+        error: "This exact part is already in the catalog.",
+      },
+      409,
+    );
+    fireEvent.click(save);
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      /This exact part is already in the catalog/,
+    );
+    expect(form).toHaveFormValues(item);
+    expect(save).toBeEnabled();
+    expect(onDone).not.toHaveBeenCalled();
+    expect(ownerKey("parts", "pads")).toBe(editing ? token : "");
+
+    fireEvent.change(screen.getByRole("textbox", { name: "Part name" }), {
+      target: { value: "Street brake pads for E46 M3" },
+    });
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    response(
+      { ok: true, item: { _id: "pads" }, editToken: token },
+      editing ? 200 : 201,
+    );
+    fireEvent.click(save);
+    await waitFor(() => expect(onDone).toHaveBeenCalledOnce());
+    expect(fetch).toHaveBeenCalledTimes(2);
+    expect(JSON.parse(fetch.mock.calls[1][1].body)).toEqual({
+      ...item,
+      name: "Street brake pads for E46 M3",
+    });
+  },
+);

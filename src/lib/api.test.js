@@ -88,6 +88,14 @@ test("mutation errors preserve field validation; writes send JSON and the owner 
     headers: { "X-Edit-Token": "test-key" },
   });
 });
+test("a duplicate part response carries the conflict code without exposing arbitrary server text", async () => {
+  reply({ ok: false, code: "DUPLICATE_PART", error: "internal details" }, 409);
+  await expect(createPart({})).rejects.toMatchObject({
+    status: 409,
+    code: "DUPLICATE_PART",
+    message: "The registry could not complete the request.",
+  });
+});
 test("private editing keys are scoped to a record and removed after deletion", () => {
   expect(rememberKey("parts", "one", "invalid")).toBe(false);
   const token = "A".repeat(43);

@@ -58,6 +58,7 @@ async function request(path, options = {}) {
           : "The registry could not complete the request.",
       );
       error.status = response.status;
+      if (typeof data?.code === "string") error.code = data.code;
       error.validationErrors = Array.isArray(data?.errors) ? data.errors : [];
       throw error;
     }
